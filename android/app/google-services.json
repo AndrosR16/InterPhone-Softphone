@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "290502027315",
+    "project_id": "inter-phone-softphone-3in1n8",
+    "storage_bucket": "inter-phone-softphone-3in1n8.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:290502027315:android:3455c0fd474944407bdb46",
+        "android_client_info": {
+          "package_name": "com.mycompany.interphonesoftphone"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDn-c2BfMznDiVPgMNGylh2-xVSgZucikg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
