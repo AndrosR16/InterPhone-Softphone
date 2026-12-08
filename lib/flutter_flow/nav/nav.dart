@@ -136,9 +136,16 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           ),
         ),
         FFRoute(
-          name: LamadasWidget.routeName,
-          path: LamadasWidget.routePath,
-          builder: (context, params) => LamadasWidget(),
+          name: LlamadasWidget.routeName,
+          path: LlamadasWidget.routePath,
+          requireAuth: true,
+          builder: (context, params) => LlamadasWidget(),
+        ),
+        FFRoute(
+          name: AdministracionWidget.routeName,
+          path: AdministracionWidget.routePath,
+          requireAuth: true,
+          builder: (context, params) => AdministracionWidget(),
         )
       ].map((r) => r.toRoute(appStateNotifier)).toList(),
     );

@@ -85,6 +85,14 @@ class _MarcadorWidgetState extends State<MarcadorWidget> {
                   ),
                 ),
               ),
+              Container(
+                width: 360.0,
+                height: 260.0,
+                child: custom_widgets.InterPhoneSip(
+                  width: 360.0,
+                  height: 260.0,
+                ),
+              ),
             ],
           ),
         ),

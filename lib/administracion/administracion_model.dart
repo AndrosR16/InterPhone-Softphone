@@ -1,8 +1,8 @@
 import '/flutter_flow/flutter_flow_util.dart';
-import 'lamadas_widget.dart' show LamadasWidget;
+import 'administracion_widget.dart' show AdministracionWidget;
 import 'package:flutter/material.dart';
 
-class LamadasModel extends FlutterFlowModel<LamadasWidget> {
+class AdministracionModel extends FlutterFlowModel<AdministracionWidget> {
   @override
   void initState(BuildContext context) {}
 

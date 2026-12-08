@@ -4,6 +4,7 @@ import '/flutter_flow/ff_builtin_enums.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/custom_code/widgets/index.dart'; // Imports other custom widgets
+import '/flutter_flow/custom_functions.dart'; // Imports custom functions
 import 'package:flutter/material.dart' hide RepeatMode;
 // Begin custom widget code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
@@ -129,10 +130,22 @@ class _TecladoInterPhoneState extends State<TecladoInterPhone> {
                   ],
                 ),
               ),
-            const IconButton(
-              tooltip: 'Llamadas no disponibles',
-              onPressed: null,
-              icon: Icon(Icons.call),
+            ValueListenableBuilder<bool>(
+              valueListenable: InterPhoneSip.ready,
+              builder: (context, registered, _) {
+                final valid = numero.isNotEmpty &&
+                    numero.length <= 10 &&
+                    numero.codeUnits
+                        .every((digit) => digit >= 48 && digit <= 57);
+                return IconButton(
+                  tooltip: registered ? 'Llamar' : 'Registrá una extensión SIP',
+                  onPressed: registered && valid
+                      ? () => InterPhoneSip.dialFromKeypad?.call(numero)
+                      : null,
+                  color: azul,
+                  icon: const Icon(Icons.call),
+                );
+              },
             ),
           ],
         ),
