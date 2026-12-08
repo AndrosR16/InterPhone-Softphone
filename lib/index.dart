@@ -6,4 +6,5 @@ export '/marcador/marcador_widget.dart' show MarcadorWidget;
 export '/contactos/contactos_widget.dart' show ContactosWidget;
 export '/nuevo_contacto/nuevo_contacto_widget.dart' show NuevoContactoWidget;
 export '/editar_contacto/editar_contacto_widget.dart' show EditarContactoWidget;
-export '/lamadas/lamadas_widget.dart' show LamadasWidget;
+export '/llamadas/llamadas_widget.dart' show LlamadasWidget;
+export '/administracion/administracion_widget.dart' show AdministracionWidget;

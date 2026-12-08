@@ -1,29 +1,30 @@
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import '/custom_code/widgets/index.dart' as custom_widgets;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'lamadas_model.dart';
-export 'lamadas_model.dart';
+import 'administracion_model.dart';
+export 'administracion_model.dart';
 
-class LamadasWidget extends StatefulWidget {
-  const LamadasWidget({super.key});
+class AdministracionWidget extends StatefulWidget {
+  const AdministracionWidget({super.key});
 
-  static String routeName = 'Lamadas';
-  static String routePath = '/lamadas';
+  static String routeName = 'Administracion';
+  static String routePath = '/administracion';
 
   @override
-  State<LamadasWidget> createState() => _LamadasWidgetState();
+  State<AdministracionWidget> createState() => _AdministracionWidgetState();
 }
 
-class _LamadasWidgetState extends State<LamadasWidget> {
-  late LamadasModel _model;
+class _AdministracionWidgetState extends State<AdministracionWidget> {
+  late AdministracionModel _model;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
   @override
   void initState() {
     super.initState();
-    _model = createModel(context, () => LamadasModel());
+    _model = createModel(context, () => AdministracionModel());
   }
 
   @override
@@ -45,9 +46,9 @@ class _LamadasWidgetState extends State<LamadasWidget> {
         backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
         appBar: AppBar(
           backgroundColor: FlutterFlowTheme.of(context).primary,
-          automaticallyImplyLeading: false,
+          automaticallyImplyLeading: true,
           title: Text(
-            'Page Title',
+            'Administración',
             style: FlutterFlowTheme.of(context).headlineMedium.override(
                   font: GoogleFonts.interTight(
                     fontWeight:
@@ -72,7 +73,18 @@ class _LamadasWidgetState extends State<LamadasWidget> {
           top: true,
           child: Column(
             mainAxisSize: MainAxisSize.max,
-            children: [],
+            children: [
+              Expanded(
+                child: Container(
+                  width: double.infinity,
+                  height: double.infinity,
+                  child: custom_widgets.PanelExtensiones(
+                    width: double.infinity,
+                    height: double.infinity,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
