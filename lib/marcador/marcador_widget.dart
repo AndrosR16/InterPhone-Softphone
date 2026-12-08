@@ -1,10 +1,28 @@
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import '/flutter_flow/custom_functions.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'marcador_model.dart';
 export 'marcador_model.dart';
+
+void llamarExtension(BuildContext context, String numero) {
+  final extension = numero.replaceAll(RegExp(r'[ ()-]'), '');
+  final marcar = custom_widgets.InterPhoneSip.dialFromKeypad;
+  if (!esExtensionValida(extension) ||
+      !custom_widgets.InterPhoneSip.ready.value ||
+      marcar == null) {
+    final mensaje = esExtensionValida(extension)
+        ? 'Registrá tu extensión en el marcador para llamar.'
+        : 'El contacto debe tener una extensión de 1 a 10 dígitos.';
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(mensaje)));
+    return;
+  }
+  context.pushNamed(MarcadorWidget.routeName);
+  marcar(extension);
+}
 
 class MarcadorWidget extends StatefulWidget {
   const MarcadorWidget({super.key});
@@ -71,29 +89,13 @@ class _MarcadorWidgetState extends State<MarcadorWidget> {
         ),
         body: SafeArea(
           top: true,
-          child: Column(
-            mainAxisSize: MainAxisSize.max,
-            children: [
-              Align(
-                alignment: AlignmentDirectional(0.0, 0.0),
-                child: Container(
-                  width: 360.0,
-                  height: 440.0,
-                  child: custom_widgets.TecladoInterPhone(
-                    width: 360.0,
-                    height: 440.0,
-                  ),
-                ),
-              ),
-              Container(
+          child: SingleChildScrollView(
+            child: Center(
+              child: custom_widgets.TecladoInterPhone(
                 width: 360.0,
-                height: 260.0,
-                child: custom_widgets.InterPhoneSip(
-                  width: 360.0,
-                  height: 260.0,
-                ),
+                height: 440.0,
               ),
-            ],
+            ),
           ),
         ),
       ),

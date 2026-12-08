@@ -5,6 +5,7 @@ import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
 import '/index.dart';
 import 'package:flutter/material.dart';
+import '/marcador/marcador_widget.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'contactos_model.dart';
 export 'contactos_model.dart';
@@ -175,11 +176,11 @@ class _ContactosWidgetState extends State<ContactosWidget> {
                                           .fontStyle,
                                     ),
                               ),
-                              trailing: Icon(
-                                Icons.arrow_forward_ios_rounded,
-                                color:
-                                    FlutterFlowTheme.of(context).secondaryText,
-                                size: 24.0,
+                              trailing: IconButton(
+                                icon: const Icon(Icons.call_outlined),
+                                tooltip: 'Llamar al contacto',
+                                onPressed: () => llamarExtension(
+                                    context, listViewContactosRecord.numero),
                               ),
                               tileColor: FlutterFlowTheme.of(context)
                                   .secondaryBackground,
