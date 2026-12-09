@@ -10,6 +10,7 @@ import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 
 import '/index.dart';
+import '/marcador/sesion_telefonica.dart';
 
 export 'package:go_router/go_router.dart';
 export 'serialization_util.dart';
@@ -79,75 +80,100 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
       errorBuilder: (context, state) =>
           appStateNotifier.loggedIn ? HomePageWidget() : LoginWidget(),
       routes: [
-        FFRoute(
-          name: '_initialize',
+        GoRoute(
           path: '/',
-          builder: (context, _) =>
-              appStateNotifier.loggedIn ? HomePageWidget() : LoginWidget(),
-        ),
-        FFRoute(
-          name: HomePageWidget.routeName,
-          path: HomePageWidget.routePath,
-          requireAuth: true,
-          builder: (context, params) => HomePageWidget(),
+          redirect: (context, state) {
+            if (appStateNotifier.loading) return null;
+            return appStateNotifier.loggedIn
+                ? HomePageWidget.routePath
+                : LoginWidget.routePath;
+          },
+          builder: (context, state) =>
+              const Scaffold(body: Center(child: CircularProgressIndicator())),
         ),
         FFRoute(
           name: LoginWidget.routeName,
           path: LoginWidget.routePath,
           builder: (context, params) => LoginWidget(),
-        ),
-        FFRoute(
-          name: PerfilWidget.routeName,
-          path: PerfilWidget.routePath,
-          requireAuth: true,
-          builder: (context, params) => PerfilWidget(),
-        ),
-        FFRoute(
-          name: MarcadorWidget.routeName,
-          path: MarcadorWidget.routePath,
-          requireAuth: true,
-          builder: (context, params) => MarcadorWidget(),
-        ),
-        FFRoute(
-          name: ContactosWidget.routeName,
-          path: ContactosWidget.routePath,
-          requireAuth: true,
-          builder: (context, params) => ContactosWidget(),
-        ),
-        FFRoute(
-          name: NuevoContactoWidget.routeName,
-          path: NuevoContactoWidget.routePath,
-          requireAuth: true,
-          builder: (context, params) => NuevoContactoWidget(),
-        ),
-        FFRoute(
-          name: EditarContactoWidget.routeName,
-          path: EditarContactoWidget.routePath,
-          requireAuth: true,
-          asyncParams: {
-            'contacto':
-                getDoc(['users', 'contactos'], ContactosRecord.fromSnapshot),
+        ).toRoute(appStateNotifier),
+        ShellRoute(
+          builder: (context, state, child) {
+            final uid = appStateNotifier.user?.uid;
+            if (!appStateNotifier.loggedIn || uid == null) return child;
+            final ruta = GoRouter.of(context)
+                .routerDelegate
+                .currentConfiguration
+                .last
+                .route;
+            return SesionTelefonica(
+              key: ValueKey(uid),
+              uid: uid,
+              mostrarMarcador:
+                  ruta is GoRoute && ruta.name == MarcadorWidget.routeName,
+              child: child,
+            );
           },
-          builder: (context, params) => EditarContactoWidget(
-            contacto: params.getParam(
-              'contacto',
-              ParamType.Document,
+          routes: [
+            FFRoute(
+              name: HomePageWidget.routeName,
+              path: HomePageWidget.routePath,
+              requireAuth: true,
+              builder: (context, params) => HomePageWidget(),
             ),
-          ),
+            FFRoute(
+              name: PerfilWidget.routeName,
+              path: PerfilWidget.routePath,
+              requireAuth: true,
+              builder: (context, params) => PerfilWidget(),
+            ),
+            FFRoute(
+              name: MarcadorWidget.routeName,
+              path: MarcadorWidget.routePath,
+              requireAuth: true,
+              builder: (context, params) => MarcadorWidget(),
+            ),
+            FFRoute(
+              name: ContactosWidget.routeName,
+              path: ContactosWidget.routePath,
+              requireAuth: true,
+              builder: (context, params) => ContactosWidget(),
+            ),
+            FFRoute(
+              name: NuevoContactoWidget.routeName,
+              path: NuevoContactoWidget.routePath,
+              requireAuth: true,
+              builder: (context, params) => NuevoContactoWidget(),
+            ),
+            FFRoute(
+              name: EditarContactoWidget.routeName,
+              path: EditarContactoWidget.routePath,
+              requireAuth: true,
+              asyncParams: {
+                'contacto': getDoc(
+                    ['users', 'contactos'], ContactosRecord.fromSnapshot),
+              },
+              builder: (context, params) => EditarContactoWidget(
+                contacto: params.getParam(
+                  'contacto',
+                  ParamType.Document,
+                ),
+              ),
+            ),
+            FFRoute(
+              name: LlamadasWidget.routeName,
+              path: LlamadasWidget.routePath,
+              requireAuth: true,
+              builder: (context, params) => LlamadasWidget(),
+            ),
+            FFRoute(
+              name: AdministracionWidget.routeName,
+              path: AdministracionWidget.routePath,
+              requireAuth: true,
+              builder: (context, params) => AdministracionWidget(),
+            ),
+          ].map((r) => r.toRoute(appStateNotifier)).toList(),
         ),
-        FFRoute(
-          name: LlamadasWidget.routeName,
-          path: LlamadasWidget.routePath,
-          requireAuth: true,
-          builder: (context, params) => LlamadasWidget(),
-        ),
-        FFRoute(
-          name: AdministracionWidget.routeName,
-          path: AdministracionWidget.routePath,
-          requireAuth: true,
-          builder: (context, params) => AdministracionWidget(),
-        )
-      ].map((r) => r.toRoute(appStateNotifier)).toList(),
+      ],
     );
 
 extension NavParamExtensions on Map<String, String?> {

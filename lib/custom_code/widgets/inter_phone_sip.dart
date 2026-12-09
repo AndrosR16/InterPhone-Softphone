@@ -13,9 +13,10 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:sip_ua_webrtc_fixed/sip_ua_webrtc_fixed.dart';
 
 class InterPhoneSip extends StatefulWidget {
-  const InterPhoneSip({super.key, this.width, this.height});
+  const InterPhoneSip({super.key, this.width, this.height, this.onCallState});
   final double? width;
   final double? height;
+  final void Function(Call, CallState)? onCallState;
   static final ready = ValueNotifier<bool>(false);
   static void Function(String)? dialFromKeypad;
 
@@ -217,6 +218,7 @@ class _InterPhoneSipState extends State<InterPhoneSip>
       default:
         break;
     }
+    widget.onCallState?.call(call, state);
   }
 
   @override

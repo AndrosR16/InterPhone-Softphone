@@ -83,7 +83,7 @@ class _PanelExtensionesState extends State<PanelExtensiones> {
           if (!perfil.hasData)
             return const Center(child: CircularProgressIndicator());
           final rol = perfil.data?.data()?['role'];
-          if (rol != 'admin' && rol != 'administrador') {
+          if (rol != 'administrador') {
             return const Center(
                 child: Text('Acceso exclusivo para administración'));
           }
@@ -109,12 +109,18 @@ class _PanelExtensionesState extends State<PanelExtensiones> {
                       nombreVisibleUsuario(datos['display_name']?.toString());
                   final correo = (datos['email'] ?? '').toString();
                   final extension = (datos['extension'] ?? '').toString();
+                  final actualizado = datos['sip_actualizado'];
+                  final reporte = actualizado is Timestamp
+                      ? 'Último reporte SIP: ${datos['sip_registrado'] == true ? 'registrado' : 'desconectado'}'
+                          ' · ${dateTimeFormat('dd/MM HH:mm', actualizado.toDate())}'
+                      : 'Sin reporte SIP';
                   return ListTile(
                     title: Text(nombre),
                     subtitle: Text([
                       correo,
                       etiquetaRolUsuario(datos['role']?.toString()),
                       etiquetaExtension(extension),
+                      reporte,
                     ].where((texto) => texto.isNotEmpty).join(' • ')),
                     trailing: IconButton(
                       tooltip: 'Asignar extensión',
