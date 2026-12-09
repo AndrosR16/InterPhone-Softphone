@@ -17,7 +17,6 @@ class PanelExtensiones extends StatefulWidget {
   const PanelExtensiones({super.key, this.width, this.height});
   final double? width;
   final double? height;
-
   @override
   State<PanelExtensiones> createState() => _PanelExtensionesState();
 }
@@ -53,11 +52,54 @@ class _PanelExtensionesState extends State<PanelExtensiones> {
         ),
       ),
     );
-    if (nueva == null || !context.mounted) return;
+    final administradorUid = FirebaseAuth.instance.currentUser?.uid;
+    if (nueva == null || administradorUid == null || !context.mounted) return;
+    final db = FirebaseFirestore.instance;
+    final registro = ref.collection('asignacionesExtension').doc();
+    final extensiones = db.collection('extensiones');
+    final destino = extensiones.doc(nueva);
+    final previo = RegExp(r'^[0-9]{1,10}$').hasMatch(extension)
+        ? extensiones.doc(extension)
+        : null;
     String mensaje;
     try {
-      await ref.update({'extension': nueva});
-      mensaje = 'Extensión actualizada';
+      final asignados = await db
+          .collection('users')
+          .where('extension', isEqualTo: nueva)
+          .get();
+      if (asignados.docs.any((doc) => doc.id != ref.id)) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Esa extensión ya está asignada.'),
+          ));
+        }
+        return;
+      }
+      final asignada = await db.runTransaction((tx) async {
+        final vigente = await tx.get(ref);
+        if (!vigente.exists ||
+            (vigente.data()?['extension'] ?? '').toString() != extension) {
+          return false;
+        }
+        final reserva = await tx.get(destino);
+        if (reserva.exists && reserva.data()?['usuarioUid'] != ref.id)
+          return false;
+        final anterior = previo == null ? null : await tx.get(previo);
+        if (previo != null && anterior?.data()?['usuarioUid'] == ref.id) {
+          tx.delete(previo);
+        }
+        tx.set(destino, {'usuarioUid': ref.id});
+        tx.update(ref, {'extension': nueva});
+        tx.set(registro, {
+          'administradorUid': administradorUid,
+          'extension': nueva,
+          'fecha': FieldValue.serverTimestamp(),
+        });
+        return true;
+      });
+      mensaje = asignada
+          ? 'Extensión actualizada'
+          : 'La extensión ya no está disponible o la asignación cambió.';
     } on FirebaseException {
       mensaje = 'No se pudo actualizar la extensión';
     }
@@ -83,7 +125,7 @@ class _PanelExtensionesState extends State<PanelExtensiones> {
           if (!perfil.hasData)
             return const Center(child: CircularProgressIndicator());
           final rol = perfil.data?.data()?['role'];
-          if (rol != 'administrador') {
+          if (rol != 'admin' && rol != 'administrador') {
             return const Center(
                 child: Text('Acceso exclusivo para administración'));
           }
@@ -109,18 +151,12 @@ class _PanelExtensionesState extends State<PanelExtensiones> {
                       nombreVisibleUsuario(datos['display_name']?.toString());
                   final correo = (datos['email'] ?? '').toString();
                   final extension = (datos['extension'] ?? '').toString();
-                  final actualizado = datos['sip_actualizado'];
-                  final reporte = actualizado is Timestamp
-                      ? 'Último reporte SIP: ${datos['sip_registrado'] == true ? 'registrado' : 'desconectado'}'
-                          ' · ${dateTimeFormat('dd/MM HH:mm', actualizado.toDate())}'
-                      : 'Sin reporte SIP';
                   return ListTile(
                     title: Text(nombre),
                     subtitle: Text([
                       correo,
                       etiquetaRolUsuario(datos['role']?.toString()),
                       etiquetaExtension(extension),
-                      reporte,
                     ].where((texto) => texto.isNotEmpty).join(' • ')),
                     trailing: IconButton(
                       tooltip: 'Asignar extensión',

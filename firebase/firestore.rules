@@ -1,18 +1,30 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if request.auth != null
-        && request.auth.token.get('email_verified', false) == true
-        && request.auth.token.get('email', '') == 'firebase@flutterflow.io';
+    function perfil(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+    function esAdministrador() {
+      return request.auth != null
+        && exists(perfil(request.auth.uid))
+        && get(perfil(request.auth.uid)).data.get('role', '') == 'administrador';
+    }
+    match /extensiones/{numero} {
+      function reservaValida() {
+        return numero.matches('^[0-9]{1,10}$')
+          && request.resource.data.keys().hasOnly(['usuarioUid'])
+          && request.resource.data.usuarioUid is string
+          && getAfter(perfil(request.resource.data.usuarioUid)).data.extension == numero;
+      }
+      allow get: if esAdministrador();
+      allow create: if esAdministrador() && reservaValida();
+      allow update: if esAdministrador() && reservaValida()
+        && resource.data.usuarioUid == request.resource.data.usuarioUid;
+      allow delete: if esAdministrador()
+        && getAfter(perfil(resource.data.usuarioUid)).data.extension != numero;
     }
     match /users/{userId} {
       allow get: if request.auth != null && request.auth.uid == userId;
-      function esAdministrador() {
-        return request.auth != null
-          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'administrador';
-      }
       allow get, list: if esAdministrador();
       allow update: if request.auth != null && request.auth.uid == userId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sip_registrado', 'sip_actualizado'])
@@ -21,7 +33,57 @@ service cloud.firestore {
       allow update: if esAdministrador()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['extension'])
         && request.resource.data.extension is string
-        && request.resource.data.extension.matches('^[0-9]{1,10}$');
+        && request.resource.data.extension.matches('^[0-9]{1,10}$')
+        && getAfter(/databases/$(database)/documents/extensiones/$(request.resource.data.extension)).data.usuarioUid == userId;
+      function esTitular() {
+        return request.auth != null && request.auth.uid == userId;
+      }
+      match /preferenciasSip/{configuracion} {
+        allow get: if esTitular() && configuracion == 'actual';
+        allow create, update: if esTitular() && configuracion == 'actual'
+          && request.resource.data.keys().hasOnly(['servidor', 'dominio', 'extension'])
+          && request.resource.data.servidor is string
+          && request.resource.data.servidor.size() <= 240
+          && request.resource.data.servidor.matches('^wss://[^@?#]+$')
+          && request.resource.data.dominio is string
+          && request.resource.data.dominio.matches('^[a-zA-Z0-9.-]{1,253}$')
+          && request.resource.data.extension is string
+          && request.resource.data.extension.matches('^[0-9]{1,10}$');
+      }
+      match /estadosSip/{estado} {
+        allow get: if esTitular() && estado == 'actual';
+        allow create, update: if esTitular() && estado == 'actual'
+          && request.resource.data.keys().hasOnly(['registrado', 'actualizado'])
+          && request.resource.data.registrado is bool
+          && request.resource.data.actualizado == request.time
+          && getAfter(perfil(userId)).data.sip_registrado == request.resource.data.registrado
+          && getAfter(perfil(userId)).data.sip_actualizado == request.time;
+      }
+      match /cierresLlamada/{llamadaId} {
+        function llamada() {
+          return /databases/$(database)/documents/users/$(userId)/Llamadas/$(llamadaId);
+        }
+        allow get: if esTitular();
+        allow create: if esTitular()
+          && request.resource.data.keys().hasOnly(['fecha'])
+          && request.resource.data.fecha == request.time
+          && !exists(llamada())
+          && getAfter(llamada()).data.fecha == request.time;
+      }
+      match /asignacionesExtension/{asignacionId} {
+        function perfilDestino() {
+          return /databases/$(database)/documents/users/$(userId);
+        }
+        allow get, list: if esAdministrador();
+        allow create: if esAdministrador()
+          && request.resource.data.keys().hasOnly(['administradorUid', 'extension', 'fecha'])
+          && request.resource.data.administradorUid == request.auth.uid
+          && request.resource.data.fecha == request.time
+          && request.resource.data.extension is string
+          && request.resource.data.extension.matches('^[0-9]{1,10}$')
+          && get(perfilDestino()).data.get('extension', '') != request.resource.data.extension
+          && getAfter(perfilDestino()).data.extension == request.resource.data.extension;
+      }
       match /Llamadas/{llamadaId} {
         allow get, list: if request.auth != null && request.auth.uid == userId;
         allow create: if request.auth != null && request.auth.uid == userId

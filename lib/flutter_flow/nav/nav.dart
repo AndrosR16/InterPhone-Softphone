@@ -107,7 +107,6 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
                 .route;
             return SesionTelefonica(
               key: ValueKey(uid),
-              uid: uid,
               mostrarMarcador:
                   ruta is GoRoute && ruta.name == MarcadorWidget.routeName,
               child: child,

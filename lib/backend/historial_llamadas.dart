@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:sip_ua_webrtc_fixed/sip_ua_webrtc_fixed.dart';
 
+// Implementación original de Isai Chinchilla (044fb9c), con cierre transaccional.
 class HistorialLlamadas {
   HistorialLlamadas(this._escribir, this._mostrarError);
 
@@ -10,10 +11,22 @@ class HistorialLlamadas {
     DocumentReference<Map<String, dynamic>> usuario,
     void Function() mostrarError,
   ) : this((datos) async {
-          await usuario.collection('Llamadas').add({
-            ...datos,
-            'fecha': FieldValue.serverTimestamp(),
-          });
+          final llamada = usuario.collection('Llamadas').doc();
+          final cierre = usuario.collection('cierresLlamada').doc(llamada.id);
+          Future<void> guardar() =>
+              FirebaseFirestore.instance.runTransaction((tx) async {
+                if ((await tx.get(cierre)).exists) return;
+                final fecha = FieldValue.serverTimestamp();
+                tx.set(llamada, {...datos, 'fecha': fecha});
+                tx.set(cierre, {'fecha': fecha});
+              });
+          try {
+            await guardar();
+          } on FirebaseException catch (error) {
+            if (error.code != 'unavailable' &&
+                error.code != 'deadline-exceeded') rethrow;
+            await guardar();
+          }
         }, mostrarError);
 
   final Future<void> Function(Map<String, dynamic>) _escribir;

@@ -4,7 +4,7 @@ import {
   assertFails, assertSucceeds, initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
-  collection, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc,
+  collection, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch,
 } from 'firebase/firestore';
 
 let entorno;
@@ -60,6 +60,17 @@ test('el usuario reporta su estado y administración cambia la extensión', asyn
   await assertFails(getDocs(collection(usuario, 'users')));
   await assertSucceeds(getDocs(collection(administrador, 'users')));
   const asignacion = doc(administrador, 'users/ana');
-  await assertSucceeds(updateDoc(asignacion, { extension: '103' }));
+  await assertFails(updateDoc(asignacion, { extension: '103' }));
+  const lote = writeBatch(administrador);
+  const reserva = doc(administrador, 'extensiones/103');
+  const auditoria = doc(administrador, 'users/ana/asignacionesExtension/prueba');
+  lote.set(reserva, { usuarioUid: 'ana' });
+  lote.update(asignacion, { extension: '103' });
+  lote.set(auditoria, {
+    administradorUid: 'admin', extension: '103', fecha: serverTimestamp(),
+  });
+  await assertSucceeds(lote.commit());
+  await assertSucceeds(getDoc(reserva));
+  await assertSucceeds(getDoc(auditoria));
   await assertFails(updateDoc(asignacion, { extension: 'no válida' }));
 });

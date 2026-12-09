@@ -1,9 +1,14 @@
+import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
+import 'dart:ui';
+import '/custom_code/widgets/index.dart' as custom_widgets;
+import 'package:cloud_firestore/cloud_firestore.dart' hide Type;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import 'editar_contacto_model.dart';
 export 'editar_contacto_model.dart';
 
@@ -33,11 +38,11 @@ class _EditarContactoWidgetState extends State<EditarContactoWidget> {
     _model = createModel(context, () => EditarContactoModel());
 
     _model.campoNombreTextController ??=
-        TextEditingController(text: widget.contacto?.nombre);
+        TextEditingController(text: widget!.contacto?.nombre);
     _model.campoNombreFocusNode ??= FocusNode();
 
     _model.campoNumeroTextController ??=
-        TextEditingController(text: widget.contacto?.numero);
+        TextEditingController(text: widget!.contacto?.numero);
     _model.campoNumeroFocusNode ??= FocusNode();
   }
 
@@ -60,7 +65,7 @@ class _EditarContactoWidgetState extends State<EditarContactoWidget> {
         backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
         appBar: AppBar(
           backgroundColor: FlutterFlowTheme.of(context).primary,
-          automaticallyImplyLeading: false,
+          automaticallyImplyLeading: true,
           title: Text(
             'Editar contacto',
             style: FlutterFlowTheme.of(context).headlineMedium.override(
@@ -294,7 +299,7 @@ class _EditarContactoWidgetState extends State<EditarContactoWidget> {
                 ),
                 FFButtonWidget(
                   onPressed: () async {
-                    await widget.contacto!.reference
+                    await widget!.contacto!.reference
                         .update(createContactosRecordData(
                       nombre: _model.campoNombreTextController.text,
                       numero: _model.campoNumeroTextController.text,
@@ -356,7 +361,7 @@ class _EditarContactoWidgetState extends State<EditarContactoWidget> {
                         ) ??
                         false;
                     if (confirmDialogResponse) {
-                      await widget.contacto!.reference.delete();
+                      await widget!.contacto!.reference.delete();
                       context.safePop();
                     }
                   },
@@ -387,6 +392,15 @@ class _EditarContactoWidgetState extends State<EditarContactoWidget> {
                         ),
                     elevation: 0.0,
                     borderRadius: BorderRadius.circular(8.0),
+                  ),
+                ),
+                Container(
+                  width: 156.0,
+                  height: 44.0,
+                  child: custom_widgets.LlamarContacto(
+                    width: 156.0,
+                    height: 44.0,
+                    numero: widget!.contacto?.numero,
                   ),
                 ),
               ]

@@ -9,23 +9,78 @@ import 'package:flutter/material.dart' hide RepeatMode;
 // Begin custom widget code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
 
+import '/backend/historial_llamadas.dart';
+import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:sip_ua_webrtc_fixed/sip_ua_webrtc_fixed.dart';
 
 class InterPhoneSip extends StatefulWidget {
-  const InterPhoneSip({super.key, this.width, this.height, this.onCallState});
+  const InterPhoneSip({super.key, this.width, this.height});
   final double? width;
   final double? height;
-  final void Function(Call, CallState)? onCallState;
   static final ready = ValueNotifier<bool>(false);
+  static final entrante = ValueNotifier<bool>(false);
   static void Function(String)? dialFromKeypad;
+
+  static bool marcarContacto(String numero) {
+    final destino = numero.trim();
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || !RegExp(r'^[0-9]{1,10}$').hasMatch(destino))
+      return false;
+    final sesion = _SesionSip.obtener();
+    if (sesion._call != null || sesion._working) return false;
+    sesion._destination.text = destino;
+    if (sesion._sip.registered) sesion._dialFromKeypad(destino);
+    return true;
+  }
 
   @override
   State<InterPhoneSip> createState() => _InterPhoneSipState();
 }
 
-class _InterPhoneSipState extends State<InterPhoneSip>
-    implements SipUaHelperListener {
+class _SesionSip extends ChangeNotifier implements SipUaHelperListener {
+  _SesionSip(this._ownerUid) {
+    _audioReady = _audio.initialize();
+    unawaited(_cargarPreferencias());
+    _sip.addSipUaHelperListener(this);
+    InterPhoneSip.dialFromKeypad = _dialFromKeypad;
+    _auth = FirebaseAuth.instance.authStateChanges().listen((user) {
+      if (user?.uid != _ownerUid) dispose();
+    });
+  }
+
+  static _SesionSip? _actual;
+
+  static _SesionSip obtener() {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final actual = _actual;
+    if (actual != null && !actual._closed && actual._ownerUid == uid) {
+      return actual;
+    }
+    actual?.dispose();
+    return _actual = _SesionSip(uid);
+  }
+
+  late final StreamSubscription<User?> _auth;
+  OverlayEntry? _audioOverlay;
+
+  void conectarAudio(OverlayState overlay) {
+    if (_closed || _audioOverlay != null) return;
+    final entry = OverlayEntry(
+      builder: (context) => Positioned(
+        left: 0,
+        top: 0,
+        width: 1,
+        height: 1,
+        child: IgnorePointer(child: RTCVideoView(_audio)),
+      ),
+    );
+    overlay.insert(entry);
+    _audioOverlay = entry;
+  }
+
   final _sip = SIPUAHelper();
   final _audio = RTCVideoRenderer();
   final _server = TextEditingController(text: 'wss://localhost:8089/ws');
@@ -36,6 +91,78 @@ class _InterPhoneSipState extends State<InterPhoneSip>
   final _digits = RegExp(r'^[0-9]{1,10}$');
   late final Future<void> _audioReady;
   Call? _call;
+  final String? _ownerUid;
+  HistorialLlamadas? _historial;
+  bool? _estadoReportado;
+
+  DocumentReference<Map<String, dynamic>>? get _perfil {
+    final uid = _ownerUid;
+    if (uid == null || FirebaseAuth.instance.currentUser?.uid != uid)
+      return null;
+    return FirebaseFirestore.instance.collection('users').doc(uid);
+  }
+
+  Future<void> _cargarPreferencias() async {
+    final perfil = _perfil;
+    if (perfil == null) return;
+    try {
+      final d = (await perfil.collection('preferenciasSip').doc('actual').get())
+          .data();
+      if (d == null ||
+          _closed ||
+          _perfil == null ||
+          _working ||
+          _extension.text.isNotEmpty ||
+          _secret.text.isNotEmpty ||
+          _server.text != 'wss://localhost:8089/ws' ||
+          _domain.text != 'localhost') return;
+      final server = d['servidor'];
+      final domain = d['dominio'];
+      final extension = d['extension'];
+      if (server is String && domain is String && extension is String) {
+        _server.text = server;
+        _domain.text = domain;
+        _extension.text = extension;
+      }
+    } on FirebaseException {
+      // Conserva el registro manual.
+    }
+  }
+
+  void _reportarEstado(bool registrado) {
+    final perfil = _perfil;
+    if (perfil == null || _estadoReportado == registrado) return;
+    _estadoReportado = registrado;
+    final batch = FirebaseFirestore.instance.batch();
+    final actualizado = FieldValue.serverTimestamp();
+    batch.update(
+        perfil, {'sip_registrado': registrado, 'sip_actualizado': actualizado});
+    batch.set(perfil.collection('estadosSip').doc('actual'), {
+      'registrado': registrado,
+      'actualizado': actualizado,
+    });
+    batch.commit().catchError((Object error) {
+      if (_estadoReportado == registrado) _estadoReportado = null;
+    });
+  }
+
+  void _registrarEvento(Call call, CallState state) {
+    final perfil = _perfil;
+    if (perfil == null) return;
+    final historial = _historial ??= HistorialLlamadas.firestore(perfil, () {
+      _show('No se pudo guardar la llamada.');
+    });
+    final entrante = call.direction == Direction.incoming;
+    historial.recibirEvento(
+      call.session,
+      state.state,
+      identidad: state.state == CallStateEnum.CALL_INITIATION
+          ? (call.remote_identity ?? (entrante ? null : _destination.text))
+          : null,
+      entrante: entrante,
+    );
+  }
+
   MediaStream? _microphone;
   bool _ending = false;
   bool _ringing = false;
@@ -43,27 +170,25 @@ class _InterPhoneSipState extends State<InterPhoneSip>
   bool _closed = false;
   String _status = 'Sin conexión SIP';
 
-  @override
-  void initState() {
-    super.initState();
-    _audioReady = _audio.initialize();
-    _sip.addSipUaHelperListener(this);
-    InterPhoneSip.dialFromKeypad = _dialFromKeypad;
-  }
-
   void _show(String status) {
-    if (mounted && !_closed) setState(() => _status = status);
+    if (_closed) return;
+    _status = status;
+    notifyListeners();
   }
 
   Future<void> _run(Future<void> Function() operation) async {
     if (_working || _closed) return;
-    setState(() => _working = true);
+    _working = true;
+    notifyListeners();
     try {
       await operation();
     } catch (_) {
       _show('No se pudo completar la operación SIP.');
     } finally {
-      if (mounted && !_closed) setState(() => _working = false);
+      if (!_closed) {
+        _working = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -75,6 +200,8 @@ class _InterPhoneSipState extends State<InterPhoneSip>
         server.scheme != 'wss' ||
         server.host.isEmpty ||
         server.userInfo.isNotEmpty ||
+        server.hasQuery ||
+        server.hasFragment ||
         !RegExp(r'^[a-zA-Z0-9.-]+$').hasMatch(domain) ||
         !_digits.hasMatch(extension) ||
         _secret.text.isEmpty) {
@@ -93,6 +220,14 @@ class _InterPhoneSipState extends State<InterPhoneSip>
     _secret.clear();
     _show('Registrando extensión…');
     await _sip.start(settings);
+    final perfil = _perfil;
+    if (perfil != null && !_closed) {
+      unawaited(perfil.collection('preferenciasSip').doc('actual').set({
+        'servidor': server.toString(),
+        'dominio': domain,
+        'extension': extension,
+      }).catchError((Object _) {}));
+    }
   }
 
   void _dialFromKeypad(String number) {
@@ -179,23 +314,26 @@ class _InterPhoneSipState extends State<InterPhoneSip>
 
   @override
   void callStateChanged(Call call, CallState state) {
-    if (_closed || !mounted) return;
+    if (_closed) return;
     if (_call != null && !identical(_call!.session, call.session)) {
       if (state.state == CallStateEnum.CALL_INITIATION) {
         call.session.terminate({'status_code': 486});
       }
       return;
     }
+    _registrarEvento(call, state);
     switch (state.state) {
       case CallStateEnum.CALL_INITIATION:
         _call = call;
         _ringing = call.direction?.name.toLowerCase() == 'incoming';
+        InterPhoneSip.entrante.value = _ringing;
         _show(_ringing ? 'Llamada entrante' : 'Llamando…');
         break;
       case CallStateEnum.ACCEPTED:
       case CallStateEnum.CONFIRMED:
         _call = call;
         _ringing = false;
+        InterPhoneSip.entrante.value = false;
         _show(_ending ? 'Finalizando llamada…' : 'En llamada');
         break;
       case CallStateEnum.ENDED:
@@ -203,6 +341,7 @@ class _InterPhoneSipState extends State<InterPhoneSip>
         if (_call == null) return;
         _call = null;
         _ringing = false;
+        InterPhoneSip.entrante.value = false;
         _ending = false;
         _releaseMicrophone();
         _audio.srcObject = null;
@@ -218,12 +357,13 @@ class _InterPhoneSipState extends State<InterPhoneSip>
       default:
         break;
     }
-    widget.onCallState?.call(call, state);
   }
 
   @override
   void registrationStateChanged(RegistrationState state) {
-    InterPhoneSip.ready.value = state.state == RegistrationStateEnum.REGISTERED;
+    final registrado = state.state == RegistrationStateEnum.REGISTERED;
+    InterPhoneSip.ready.value = registrado;
+    _reportarEstado(registrado);
     switch (state.state) {
       case RegistrationStateEnum.REGISTERED:
         _show('Extensión registrada');
@@ -243,6 +383,7 @@ class _InterPhoneSipState extends State<InterPhoneSip>
   void transportStateChanged(TransportState state) {
     if (state.state == TransportStateEnum.DISCONNECTED) {
       InterPhoneSip.ready.value = false;
+      _reportarEstado(false);
       _show('WebSocket SIP desconectado');
     }
   }
@@ -256,7 +397,14 @@ class _InterPhoneSipState extends State<InterPhoneSip>
 
   @override
   void dispose() {
+    if (_closed) return;
     _closed = true;
+    InterPhoneSip.entrante.value = false;
+    unawaited(_auth.cancel());
+    final overlay = _audioOverlay;
+    _audioOverlay = null;
+    overlay?.remove();
+    overlay?.dispose();
     _sip.removeSipUaHelperListener(this);
     if (InterPhoneSip.dialFromKeypad == _dialFromKeypad) {
       InterPhoneSip.dialFromKeypad = null;
@@ -268,13 +416,42 @@ class _InterPhoneSipState extends State<InterPhoneSip>
       // Shutdown still releases the microphone if SIP is disconnected.
     }
     _releaseMicrophone();
+    if (_estadoReportado == true) _reportarEstado(false);
     _sip.stop();
     _audioReady.then((_) => _audio.dispose()).catchError((Object _) {});
-    _server.dispose();
-    _domain.dispose();
-    _extension.dispose();
-    _secret.dispose();
-    _destination.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _server.dispose();
+      _domain.dispose();
+      _extension.dispose();
+      _secret.dispose();
+      _destination.dispose();
+    });
+    super.dispose();
+  }
+}
+
+class _InterPhoneSipState extends State<InterPhoneSip> {
+  late final _SesionSip _sesion;
+
+  @override
+  void initState() {
+    super.initState();
+    _sesion = _SesionSip.obtener();
+    _sesion.addListener(_actualizar);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted)
+        _sesion.conectarAudio(Overlay.of(context, rootOverlay: true));
+    });
+  }
+
+  void _actualizar() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _sesion.removeListener(_actualizar);
+    if (!_sesion._closed) _sesion._secret.clear();
     super.dispose();
   }
 
@@ -291,44 +468,48 @@ class _InterPhoneSipState extends State<InterPhoneSip>
 
   @override
   Widget build(BuildContext context) {
-    final registered = _sip.registered;
+    final registered = _sesion._sip.registered;
     return SizedBox(
       width: widget.width,
       height: widget.height,
       child: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          Text(_status, textAlign: TextAlign.center),
+          Text(_sesion._status, textAlign: TextAlign.center),
           if (!registered) ...[
-            _field(_server, 'URL WSS'),
-            _field(_domain, 'Dominio SIP'),
-            _field(_extension, 'Extensión', numeric: true),
-            _field(_secret, 'Contraseña SIP', secret: true),
+            _field(_sesion._server, 'URL WSS'),
+            _field(_sesion._domain, 'Dominio SIP'),
+            _field(_sesion._extension, 'Extensión', numeric: true),
+            _field(_sesion._secret, 'Contraseña SIP', secret: true),
             FilledButton(
-              onPressed: _working ? null : () => _run(_register),
+              onPressed: _sesion._working
+                  ? null
+                  : () => _sesion._run(_sesion._register),
               child: const Text('Registrar'),
             ),
           ],
-          if (registered && _call == null) ...[
-            _field(_destination, 'Extensión de destino', numeric: true),
+          if (registered && _sesion._call == null) ...[
+            _field(_sesion._destination, 'Extensión de destino', numeric: true),
             FilledButton.icon(
-              onPressed: _working ? null : () => _run(_dial),
+              onPressed:
+                  _sesion._working ? null : () => _sesion._run(_sesion._dial),
               icon: const Icon(Icons.call),
               label: const Text('Llamar'),
             ),
           ],
-          if (_ringing)
+          if (_sesion._ringing)
             FilledButton(
-              onPressed: _working || _ending ? null : () => _run(_answer),
+              onPressed: _sesion._working || _sesion._ending
+                  ? null
+                  : () => _sesion._run(_sesion._answer),
               child: const Text('Contestar'),
             ),
-          if (_call != null)
+          if (_sesion._call != null)
             OutlinedButton.icon(
-              onPressed: _ending ? null : _hangUp,
+              onPressed: _sesion._ending ? null : _sesion._hangUp,
               icon: const Icon(Icons.call_end),
               label: const Text('Colgar'),
             ),
-          SizedBox(width: 1, height: 1, child: RTCVideoView(_audio)),
         ],
       ),
     );
