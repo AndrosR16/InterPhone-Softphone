@@ -14,8 +14,22 @@ import 'package:cloud_firestore/cloud_firestore.dart' hide Type;
 import '/flutter_flow/ff_builtin_enums.dart';
 import '/auth/firebase_auth/auth_util.dart';
 
-String etiquetaTipoLlamada(String? valor) {
+String etiquetaTipoLlamada(
+  String? valor,
+  LlamadasRecord? llamada,
+) {
   final tipo = valor?.trim() ?? '';
-  if (tipo.isEmpty) return 'Tipo sin registrar';
-  return tipo[0].toUpperCase() + tipo.substring(1);
+  final etiqueta = tipo.isEmpty
+      ? 'Tipo sin registrar'
+      : tipo[0].toUpperCase() + tipo.substring(1);
+  final datos = llamada?.snapshotData;
+  final fecha = datos?['fecha'];
+  final segundos = datos?['duracion'];
+  final fechaHora = fecha is DateTime
+      ? DateFormat('dd/MM/yyyy HH:mm').format(fecha.toLocal())
+      : 'Fecha y hora sin registrar';
+  final duracion = segundos is int && segundos >= 0
+      ? '${segundos ~/ 60}:${(segundos % 60).toString().padLeft(2, '0')}'
+      : 'Sin registrar';
+  return '$etiqueta · $fechaHora\nDuración: $duracion';
 }
